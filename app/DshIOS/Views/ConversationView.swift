@@ -311,7 +311,6 @@ struct ConversationView: View {
             // safe area beside it: the status bar's column on iPhone Duo unfolded, the notch's side
             // in landscape. Cut at the sides only.
             .mask { Rectangle().padding(.vertical, -200) }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { app.composerHeight = $0 }
         }
         .modifier(ComposerDrop(composer: model.composer, enabled: model.subagentReadOnly(parentAvailable: parentAvailable(model)) == nil))
         // Under the toolbar: what is inside an inspector's main view does not reach the navigation bar.
@@ -505,10 +504,10 @@ struct ConversationView: View {
     private var hasTools: Bool { bot?.tools ?? true }
 
     /// From the chat the browser opens full screen, the page alone: the workbench's other tabs are not
-    /// what the user came for. A subagent's page is its parent conversation's.
+    /// what the user came for. A subagent's page is its parent conversation's, a Bot's chat's the Bot's.
     private func openBrowser() {
         dismissKeyboard()
-        fullBrowser = BrowserModel.session(BrowserAgent.owner(of: sessionId, in: app), origin: app.client.origin)
+        BrowserOwnership.open(sessionId, in: app) { fullBrowser = $0 }
     }
 
     private func openWorkbench(_ tab: WorkbenchTab) {
@@ -588,7 +587,7 @@ struct ConversationView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .contentShape(Rectangle())
         .onTapGesture { dismissKeyboard() }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { LayoutLoopGuard.tick("ConversationHero.height"); heroHeight = $0 }
         .onGeometryChange(for: CGFloat?.self) { proxy in
             proxy.fold.flatMap { $0.width > $0.height ? $0.minY : nil }
         } action: { heroFold = $0 }
@@ -1030,17 +1029,15 @@ private struct RowOrColumn: Layout {
     }
 }
 
-/// Where a link in the conversation opens: the browser of the session it belongs to, a subagent's
-/// being its parent's. That is looked up in the session list, so it is read in a modifier of its
-/// own: read in the conversation's body, every change to the list would redraw the whole page.
+/// Where a link in the conversation opens: the browser of the session it belongs to, found when
+/// the link is tapped (`BrowserOwnership`). In a modifier of its own, as it reads the app.
 private struct BrowserLinkScope: ViewModifier {
     @Environment(AppModel.self) private var app
     let sessionId: String
     let beside: Bool
 
     func body(content: Content) -> some View {
-        content.environment(\.browserLinks, BrowserLinks(
-            sessionId: BrowserAgent.owner(of: sessionId, in: app), origin: app.client.origin, beside: beside))
+        content.environment(\.browserLinks, BrowserLinks(sessionId: sessionId, origin: app.client.origin, beside: beside))
     }
 }
 
@@ -2005,7 +2002,7 @@ private struct CommandBlock: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { LayoutLoopGuard.tick("CommandBlock.height"); height = $0 }
             }
             .frame(height: min(height, limit))
             .scrollBounceBehavior(.basedOnSize)
