@@ -161,7 +161,8 @@ Agent 用的 `browser` 工具有哪些动作、各要什么参数、给模型看
 - **叫法**：界面上叫 Mini App。探索页的那一行、页面标题、小组件这类指一整组的地方用复数 Mini Apps，指其中一个时用单数 Mini App（「删除 Mini App」「3 个 Mini App」）。简体、繁体中文都直接写英文，不译成「小工具」「應用」：繁体里「小工具」是系统对小组件的叫法，「应用」又会让人以为是我们提供的 App；其他语言用各自的写法（Miniapps、ミニアプリ、미니 앱）。替用户写好、发给 Agent 的话（「帮我做一个记账小工具」）照口语写，不受这条限制。
 - **图标**：默认是 `app.json` 里的 emoji 配底色；文件夹里有 `icon.png`（方形、铺满、不带圆角）时用它。小组件读不到应用文件夹，主 App 写 `mini-apps.json` 时把图标一起拷进 App Group 的 `mini-app-icons/`。示例的图标是 `icon.svg` 画的，改了要重新导出同目录的 `icon.png`（360 像素）。
 - **全屏页的顶栏**：iOS 26 起网页一直铺到系统的透明顶栏下面，滚上去的内容由系统虚化（`MiniAppScreen.swift` 的 `PageWebView`）；页面仍从顶栏下方开始排，`100dvh` 是顶栏以下的高度，顶栏后面是页面自己的底色。更早的系统顶栏是实底的，网页不铺上去。
-- **示例**：自带的几个示例（`MiniAppExamples`）在页面上单独放在「示例」一节，和用户自己做的分开；哪些是示例记在 UserDefaults 里，不写进应用文件夹。示例只在第一次拷进 `~/apps`，之后改了示例，老用户手里还是旧的：所以重做一个示例时，把它上一版三个源文件的指纹加进 `MiniAppExamples.shipped`，`revision` 加 1，没被改过的旧拷贝会换成新版，用户或 Agent 改过的不动。示例存的数据不会清，新版要读得了旧版存下的格式。小组件和快捷指令读 App Group 里的 `mini-apps.json`，主 App 每次读应用列表时写它。
+- **示例**：自带的几个示例（`MiniAppExamples`）在页面上单独放在「示例」一节，和用户自己做的分开，标题下一行小字「可能随版本更新或下架」；哪些是示例记在 UserDefaults 里，不写进应用文件夹。示例只在第一次拷进 `~/apps`，之后改了示例，老用户手里还是旧的：所以重做一个示例时，把它上一版三个源文件的指纹加进 `MiniAppExamples.shipped`，`revision` 加 1，没被改过的旧拷贝会换成新版，用户或 Agent 改过的不动。示例存的数据不会清，新版要读得了旧版存下的格式。小组件和快捷指令读 App Group 里的 `mini-apps.json`，主 App 每次读应用列表时写它。
+- **示例的音效**：游戏和类似游戏的示例（有得分、连续纪录、通关庆祝这类反馈的，比如水果翻翻、习惯打卡）必须带音效；纯工具（日记）不加，用户另外要求的除外（倒数日就是）。音效用 Web Audio 现场合成，写在示例自己的 `sound.js` 里，不放音频文件：`navigator.audioSession.type = 'ambient'`，和用户正在放的音乐混在一起、跟随静音键；WebKit 只在点按时才放声音，所以每次点按都唤醒一下 `AudioContext`；页面上留一个关音效的按钮，开关存在示例自己的 `localStorage` 里。新做或重做一个示例时照这条判断要不要加。
 - **Agent 的浏览器**也能打开 `fishapp://<id>/`，看到的是开发版（现编译、结果放缓存），Agent 用它截图自查；那里的存储是浏览器的，不是用户那份。
 - **运行时**：`app/DshIOS/MiniApps/Runtime` 是 `scripts/build-mini-app-runtime.sh` 打出来的 React 18 和 Sucrase，提交进仓库，平时不用跑。升级版本时改脚本里的版本号重跑，并更新 `THIRD_PARTY_NOTICES.md`。
 - **skill**：`engine/skills/mini-apps/SKILL.md` 告诉 Agent 格式和限制，`scripts/check.mjs` 是给 Agent 自查用的检查脚本（`engine/test/mini-apps.test.mjs` 测它）。改了内置的库、能用的能力、文件格式或入口，同一个提交里更新这份 skill。
@@ -228,6 +229,17 @@ Bot 功能的后台是内置的 ds-bot 插件，版本锁定在 `engine/plugins/
 - ds-bot 网页版能做的事，都要用原生界面做。网页版入口可以保留，但只作为次要的备用入口，不能让用户依赖它完成主要操作。
 - 群聊每一轮的回复不在 `group_relay` 的工具结果里：0.3.8 起结果只给出这一轮在群聊账本里的位置（`{from, anchor}`），回复用 `group-rows` 读（`BotModel.loadRows`），群自己的会话这一轮随即结束，成员是否还在干活看 `group-rows` 返回的 `active`。升级前的轮次结果里仍带着 `replies`，两种都要认。
 - 它的 peer 依赖全是 `*`，而 npm 上 `@deepseek-ai/dsh-llm`、`dsh-scope`、`dsh-tools`、`dsh-web`、`dsh-typert-protocol` 的 `latest` 标签还停在 `0.0.1-rc.x` 占位版。所以 `engine/package.json` 用 `overrides` 把它们钉成引擎自己的 DSH 版本；升级 `@deepseek-ai/dsh` 时这几行要一起改，否则会装出一棵顶层是占位版的树。
+
+## Fish Pocket 账号的订阅和积分明细
+
+Fish Pocket 账号除了积分包，还卖自动续期订阅（`Models/FishPocketAccount.swift`、`Views/FishPocketViews.swift`）：只有按月付的档位（Go、Plus），放在同一个订阅组里，Plus 等级高于 Go，换档由 App Store 处理（升级立即生效，降级从下次续费开始）。卖什么、多少积分、什么价都由服务端定：订阅商品来自 `/v1/products` 的 `subscriptions`（`interval` 不是 `month` 的不显示），没有这个字段时购买页和以前一样只有积分包；价格只显示 App Store 给的 `displayPrice`，档位名用 App Store 商品的显示名称，没有时按 `productCode` 的前缀（`go_monthly` → Go），代码和文案里不写死价格。
+
+- **购买页的顺序**：订阅在最上面，积分包在它下面；进来时默认选中最便宜的订阅（Go），没有订阅在卖时选第一个积分包。订阅和积分包都不带角标。
+- **审核要求写在购买处**：订阅的名字、周期、价格写在每个档位和底部按钮上，按钮下面注明每月自动续费、可在 App Store 取消。订阅说明（自动续费、怎么取消）和「恢复购买 · 隐私政策 · 用户协议（EULA，用 Apple 的标准协议）」放在整页最底部（积分包、规则和账号卡片之后），完整显示，不要挪走或折叠。「恢复购买」在页底和账号卡片里各有一个。
+- **购买带 `appAccountToken`**（`/v1/me` 给的，按账号生成），服务端靠它认出还没兑换过的订阅属于谁。兑换和积分包走同一个接口，`Transaction.updates` 里的续期也照此兑换；服务端回 409 表示订阅属于别的账号，直接 finish，不再每次启动重试。
+- **已有订阅时不再列出订阅商品**，只显示当前档位、每月额度、下次续费或到期时间和「管理订阅」（系统的 `manageSubscriptionsSheet`），换档、取消都在 App Store 的页面里做。
+- **积分明细按类型显示**：`/v1/usage` 每天和月合计带 `breakdown`（对话、生图、语音识别、语音合成）时，多出「对话 · 语音 · 生图 积分」和张数、分钟、字数两行，只有对话的日子和老服务端照旧只显示 Token 那行。解析在 `Models/FishPocketBilling.swift`，`scripts/test-swift-units.sh` 会测。
+- **本地试购买**：`app/StoreKit/FishPocket.storekit` 有积分包和 Go、Plus 两个占位订阅，Xcode 里选 `DshIOS StoreKit` scheme 运行就用它，不用沙盒账号。这样买到的交易不是 App Store 签的，服务端会拒（App 照常 finish），所以只用来看界面和流程；正式价格、商品以 App Store Connect 和服务端为准，占位价改了不用同步到这里。
 
 ## 生图：内置 dsh-image-gen
 
@@ -346,3 +358,11 @@ iOS 18 起，iPhone、iPhone Duo、iPad 共用一套系统 `TabView`，样式是
 - 官网 `fish-pocket-site` 的 `web/public/wechat-group.png`：中文页顶部「微信群」按钮弹出的大图和页脚都用它，合进官网的 `main` 就自动部署。
 
 App 不内置图片，设置页里「微信交流群」一行是个链接，在浏览器里打开官网的 `https://fish.deepseek1024.com/wechat-group.png`（`AppLinks.wechatGroupCode`）。所以换二维码只要更新官网，不用发版；反过来，官网上这个文件的名字和路径不能改，否则已经装好的 App 都会打开一个不存在的页面。
+
+## 实物小店
+
+「探索 → 其他」里的「实物小店」一行链到官网的 `https://fish.deepseek1024.com/shop/`（`AppLinks.shop`），iOS 17 的 iPad 上在「设置」底部那组链接里（`SupportLinksSection`）。实物只在中国大陆卖，页面只有简体中文。
+
+- 显不显示由 Fish Pocket 服务决定：`GET /v1/app/options` 返回 `{shop}`，App 在探索页出现和回到前台时读一次，记在 UserDefaults 里（`FishPocketAccount.shopEntry`）。不带服务地址的构建永远不显示。
+- 另外只在简体中文界面显示（`AppLinks.shopsHere`），所以这一行的文案用 `Text(verbatim:)` 直接写中文，不进 `Localizable.xcstrings`。
+- 卖什么、在哪些平台开店都写在官网页面上，改了不用发版。官网的 `/shop/` 路径不能改，已经装好的 App 都写死了它。
